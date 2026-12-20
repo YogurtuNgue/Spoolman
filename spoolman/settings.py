@@ -80,3 +80,11 @@ register_setting("locations_spoolorders", SettingType.OBJECT, json.dumps({}))
 # dashboard_spoolorders maps a field key to a group key to its ordered spool ids.
 register_setting("dashboard_groups", SettingType.OBJECT, json.dumps({}))
 register_setting("dashboard_spoolorders", SettingType.OBJECT, json.dumps({}))
+
+# The Status board can split a location into one row per material: dashboard_split_locations
+# lists those locations, and dashboard_material_order is the order of the material rows.
+register_setting("dashboard_split_locations", SettingType.ARRAY, json.dumps([]))
+register_setting("dashboard_material_order", SettingType.ARRAY, json.dumps([]))
+
+# The Restock tab's purchase list: {"items": [...], "hidden": [filament ids not bought again]}.
+register_setting("restock_list", SettingType.OBJECT, json.dumps({"items": [], "hidden": []}))
