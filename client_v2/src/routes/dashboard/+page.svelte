@@ -73,6 +73,30 @@
 		return () => abort.abort();
 	});
 
+	// A tab left open keeps its own copy of the layout; read it again when the tab comes
+	// back, so an old copy never overwrites changes made elsewhere since.
+	$effect(() => {
+		let abort: AbortController | undefined;
+		const refresh = async () => {
+			if (document.visibilityState !== 'visible' || !layoutLoaded || dragging || editingKey !== null) return;
+			abort?.abort();
+			abort = new AbortController();
+			try {
+				const [l] = await Promise.all([loadLayout(abort.signal), dashboardPrefs.load(abort.signal)]);
+				if (!dragging) layout = l;
+			} catch (e) {
+				if (!abort.signal.aborted) console.error('Failed to reload dashboard layout', e);
+			}
+		};
+		document.addEventListener('visibilitychange', refresh);
+		window.addEventListener('focus', refresh);
+		return () => {
+			abort?.abort();
+			document.removeEventListener('visibilitychange', refresh);
+			window.removeEventListener('focus', refresh);
+		};
+	});
+
 	let ready = $derived(collection.loaded && layoutLoaded);
 	let boxOrder = $derived(layout.groups[FIELD] ?? []);
 	let spoolOrders = $derived(layout.spoolOrders[FIELD] ?? {});

@@ -34,10 +34,23 @@
 		const stored = Number(localStorage.getItem(LOW_KEY));
 		if (stored > 0) low = stored;
 		const abort = new AbortController();
-		dashboardPrefs.load(abort.signal).catch((e) => {
-			if (!abort.signal.aborted) console.error('Failed to load the restock list', e);
-		});
-		return () => abort.abort();
+		const load = () =>
+			dashboardPrefs.load(abort.signal).catch((e) => {
+				if (!abort.signal.aborted) console.error('Failed to load the restock list', e);
+			});
+		load();
+		// Read the list again when the tab comes back, so an old copy in a tab left open
+		// never overwrites changes made elsewhere since.
+		const refresh = () => {
+			if (document.visibilityState === 'visible') load();
+		};
+		document.addEventListener('visibilitychange', refresh);
+		window.addEventListener('focus', refresh);
+		return () => {
+			abort.abort();
+			document.removeEventListener('visibilitychange', refresh);
+			window.removeEventListener('focus', refresh);
+		};
 	});
 	$effect(() => {
 		localStorage.setItem(LOW_KEY, String(low));
