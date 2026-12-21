@@ -29,7 +29,7 @@
 
 	// The Status board: one row per location ("box"), each spool drawn as a reel in its own
 	// color. Dragging a reel to another box changes its location; dragging within a box
-	// reorders it. A box can be split into one row per material (the "Closed" shelf of
+	// reorders it. A box can be split into one row per material (the "Unopened" shelf of
 	// unopened spools, typically), and the material rows can be reordered.
 	//
 	// Box order and spool order are the dashboard's existing location layout settings, so
