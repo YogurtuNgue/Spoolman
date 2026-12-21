@@ -120,6 +120,9 @@
 
 	// --- printer -------------------------------------------------------------------
 	let printer = $derived(printerSlots(active.map((r) => r.spool)));
+	// Spools in the printer are drawn there, not in their box. Their location is left as
+	// it is, so when SpoolmanSync unloads one it shows up in its box again by itself.
+	let loaded = $derived(new Set(printer.slots.flatMap((t) => (t.spool ? [t.spool.id] : []))));
 	let multiUnit = $derived(
 		new Set(printer.slots.filter((s) => s.kind === 'ams').map((s) => s.unit)).size > 1
 	);
@@ -184,6 +187,7 @@
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- transient local, not reactive state
 		const byLoc = new Map<string, Row[]>();
 		for (const r of active) {
+			if (loaded.has(r.spool.id)) continue;
 			const list = byLoc.get(r.spool.location) ?? [];
 			list.push(r);
 			byLoc.set(r.spool.location, list);
@@ -487,6 +491,11 @@
 										<span class="slot-label">{label}</span>
 										<span class="slot-name">{row.vendor ? `${row.vendor} · ` : ''}{row.filament.name}</span>
 										<span class="slot-grams">{grams(row.spool)} g · {row.filament.material}</span>
+										<span class="slot-from"
+											>{m['dashboard.status.returnsTo']({
+												box: row.spool.location || m['dashboard.unassigned']()
+											})}</span
+										>
 									</span>
 								</a>
 							{:else}
@@ -848,6 +857,11 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.slot-from {
+		font-size: 11px;
+		color: var(--text-dim);
+		margin-top: 2px;
 	}
 	.slot-grams,
 	.dim {

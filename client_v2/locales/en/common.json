@@ -222,6 +222,7 @@
     "dashboard.status.amsSlot": "AMS {{n}}",
     "dashboard.status.amsUnitSlot": "AMS {{unit}} · {{n}}",
     "dashboard.status.emptySlot": "Empty",
+    "dashboard.status.returnsTo": "Returns to {{box}}",
     "dashboard.status.external": "External",
     "dashboard.status.footnote": "Reels show net filament left (the empty spool isn't counted). Drag a reel to reorder it or move it to another box; click it to open the spool.",
     "dashboard.status.kpiActive": "active spools",

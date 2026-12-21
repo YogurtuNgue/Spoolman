@@ -71,7 +71,7 @@ function newer(a: Spool, b: Spool): Spool {
  * When two spools claim one slot, the one used most recently wins.
  *
  * Every AMS unit seen gets all four slots, empty or not; with none seen, one unit's four
- * empty slots are shown. The external holder only appears while something is in it.
+ * empty slots are shown. The external holder is always shown last, empty or not.
  */
 export function printerSlots(spools: Spool[]): { slots: TraySlot[]; model?: string } {
 	const units = new Map<string, Map<number, Spool>>();
@@ -102,6 +102,6 @@ export function printerSlots(spools: Spool[]): { slots: TraySlot[]; model?: stri
 			slots.push({ id: `ams:${unit}:${n}`, kind: 'ams', slot: n, unit, spool: held.get(n) });
 		}
 	}
-	if (external) slots.push({ id: 'external', kind: 'external', unit: '', spool: external });
+	slots.push({ id: 'external', kind: 'external', unit: '', spool: external });
 	return { slots, model };
 }

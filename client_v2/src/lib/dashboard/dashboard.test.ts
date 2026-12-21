@@ -97,13 +97,13 @@ describe('printer', () => {
 		expect(printerModel('A1_03900D_AMS_03C_tray_1')).toBe('A1');
 	});
 
-	it('shows four empty AMS slots and no external when nothing is loaded', () => {
+	it('shows four empty AMS slots and an empty external one when nothing is loaded', () => {
 		const { slots } = printerSlots([]);
-		expect(slots.map((s) => s.id)).toEqual(['ams::1', 'ams::2', 'ams::3', 'ams::4']);
+		expect(slots.map((s) => s.id)).toEqual(['ams::1', 'ams::2', 'ams::3', 'ams::4', 'external']);
 		expect(slots.every((s) => !s.spool)).toBe(true);
 	});
 
-	it('places spools, ignores archived ones and adds external only when filled', () => {
+	it('places spools, ignores archived ones and fills the external slot', () => {
 		const a = spool({ id: 1, extra: tray('A1_P_AMS_U_tray_2') });
 		const stale = spool({ id: 2, archived: true, extra: tray('A1_P_AMS_U_tray_1') });
 		const ext = spool({ id: 3, extra: tray('A1_P_external_spool') });
