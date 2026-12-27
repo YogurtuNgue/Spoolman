@@ -20,6 +20,10 @@ export interface ExternalFilament {
 	extruder_temp?: number;
 	bed_temp?: number;
 	multi_color_direction?: string;
+	finish?: string;
+	pattern?: string;
+	translucent?: boolean;
+	glow?: boolean;
 }
 
 export interface ExternalMaterial {

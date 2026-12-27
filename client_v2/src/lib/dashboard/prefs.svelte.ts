@@ -10,19 +10,33 @@ import { getSettings, parseSetting, setSetting } from '$lib/api/settings';
 // `dashboard_spoolorders` settings, read through $lib/dashboard/layout.)
 
 export interface WishItem {
-	/** `f:<filamentId>` for a filament you have had, `c:<n>` for a new color. */
+	/**
+	 * `f:<filamentId>` for a filament you have had, `c:<n>` for a new color, `x:<id>` for a
+	 * color picked from the SpoolmanDB catalog.
+	 */
 	key: string;
 	qty: number;
 	/** Preferred manufacturer name; '' means any. */
 	vendor: string;
-	/** Only for new colors. */
-	custom?: { color: string; name: string; material: string; finish: string };
+	/** For new and catalog colors. `colors` holds every color of a multi-color filament. */
+	custom?: { color: string; name: string; material: string; finish: string; colors?: string[] };
 }
 
 export interface RestockList {
 	items: WishItem[];
 	/** Filament ids the user is not buying again. */
 	hidden: string[];
+	/** Catalog colors the user is not interested in, kept whole so they can be listed. */
+	hiddenCatalog?: HiddenCatalogColor[];
+}
+
+export interface HiddenCatalogColor {
+	/** SpoolmanDB id. */
+	id: string;
+	brand: string;
+	name: string;
+	material: string;
+	colors: string[];
 }
 
 const DEFAULT_MATERIALS = ['PLA', 'PLA+', 'PETG', 'TPU', 'ABS', 'ASA'];
@@ -39,7 +53,7 @@ class DashboardPrefs {
 		this.materialOrder = order.length ? order : DEFAULT_MATERIALS;
 		this.splitLocations = parseSetting<string[]>(s.dashboard_split_locations, []);
 		const r = parseSetting<Partial<RestockList>>(s.restock_list, {});
-		this.restock = { items: r.items ?? [], hidden: r.hidden ?? [] };
+		this.restock = { items: r.items ?? [], hidden: r.hidden ?? [], hiddenCatalog: r.hiddenCatalog ?? [] };
 		this.loaded = true;
 	}
 

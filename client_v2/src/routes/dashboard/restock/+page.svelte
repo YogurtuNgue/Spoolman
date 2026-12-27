@@ -10,7 +10,10 @@
 	import * as m from '$lib/paraglide/messages';
 	import { collection } from '$lib/dashboard/collection.svelte';
 	import { basePaint } from '$lib/dashboard/reel';
-	import { dashboardPrefs, type WishItem } from '$lib/dashboard/prefs.svelte';
+	import { dashboardPrefs, type HiddenCatalogColor, type WishItem } from '$lib/dashboard/prefs.svelte';
+	import { catalogColors } from '$lib/dashboard/catalog';
+	import type { ExternalFilament } from '$lib/api/external';
+	import Catalog from './Catalog.svelte';
 	import {
 		pricePoints,
 		quote,
@@ -72,6 +75,10 @@
 	);
 	let empties = $derived(collection.active.filter((r) => r.spool.remaining <= 0));
 	let hiddenStock = $derived(stock.filter((s) => hidden.has(s.filament.id)));
+	let hiddenCatalog = $derived(dashboardPrefs.restock.hiddenCatalog ?? []);
+	let hiddenCatalogIds = $derived(new Set(hiddenCatalog.map((h) => h.id)));
+	let hiddenCount = $derived(hiddenStock.length + hiddenCatalog.length);
+	let showHidden = $state(false);
 
 	function byLastUsed(a: FilamentStock, b: FilamentStock): number {
 		return (b.lastUsed ?? '').localeCompare(a.lastUsed ?? '');
@@ -81,8 +88,57 @@
 	const keyOf = (s: FilamentStock) => `f:${s.filament.id}`;
 	let inList = $derived(new Set(items.map((i) => i.key)));
 
-	function save(nextItems: WishItem[], nextHidden = dashboardPrefs.restock.hidden) {
-		dashboardPrefs.setRestock({ items: nextItems, hidden: nextHidden });
+	function save(
+		nextItems: WishItem[],
+		nextHidden = dashboardPrefs.restock.hidden,
+		nextHiddenCatalog: HiddenCatalogColor[] = dashboardPrefs.restock.hiddenCatalog ?? []
+	) {
+		dashboardPrefs.setRestock({ items: nextItems, hidden: nextHidden, hiddenCatalog: nextHiddenCatalog });
+	}
+	// Colors from the SpoolmanDB catalog, keyed `x:<id>`. The item keeps the name and colors
+	// so the list shows it without the catalog loaded; the catalog's brand is preferred.
+	function addCatalog(ext: ExternalFilament, line: string) {
+		const k = `x:${ext.id}`;
+		if (inList.has(k)) return save(items.filter((i) => i.key !== k));
+		const colors = catalogColors(ext);
+		save([
+			...items,
+			{
+				key: k,
+				qty: 1,
+				vendor: ext.manufacturer,
+				custom: {
+					color: `#${colors[0] ?? '808080'}`,
+					colors,
+					name: ext.name,
+					material: ext.material,
+					finish: line
+				}
+			}
+		]);
+	}
+	function hideCatalog(ext: ExternalFilament) {
+		save(
+			items.filter((i) => i.key !== `x:${ext.id}`),
+			dashboardPrefs.restock.hidden,
+			[
+				...(dashboardPrefs.restock.hiddenCatalog ?? []),
+				{
+					id: ext.id,
+					brand: ext.manufacturer,
+					name: ext.name,
+					material: ext.material,
+					colors: catalogColors(ext)
+				}
+			]
+		);
+	}
+	function unhideCatalog(id: string) {
+		save(
+			items,
+			dashboardPrefs.restock.hidden,
+			(dashboardPrefs.restock.hiddenCatalog ?? []).filter((h) => h.id !== id)
+		);
 	}
 	function toggleItem(s: FilamentStock) {
 		const k = keyOf(s);
@@ -128,6 +184,19 @@
 	};
 	let lines = $derived.by<Line[]>(() =>
 		items.flatMap((item): Line[] => {
+			if (item.custom && item.key.startsWith('x:')) {
+				const c = item.custom;
+				return [
+					{
+						item,
+						name: c.name,
+						material: c.material,
+						colors: c.colors?.length ? c.colors : [c.color.replace('#', '')],
+						filamentName: c.name,
+						quote: quote(points, { material: c.material }, item.vendor || undefined)
+					}
+				];
+			}
 			if (item.custom) {
 				const c = item.custom;
 				const label = c.finish && c.finish !== 'Basic' ? `${c.name} · ${c.finish}` : c.name;
@@ -176,7 +245,9 @@
 	let count = $derived(lines.reduce((a, l) => a + l.item.qty, 0));
 	let total = $derived(byMaterial.reduce((a, g) => a + g.subtotal, 0));
 	let vendors = $derived(
-		[...new Set(inventory.vendors.map((v) => v.name))].sort((a, b) => a.localeCompare(b))
+		[
+			...new Set([...inventory.vendors.map((v) => v.name), ...items.map((i) => i.vendor).filter(Boolean)])
+		].sort((a, b) => a.localeCompare(b))
 	);
 
 	// --- new colors ----------------------------------------------------------------------
@@ -331,6 +402,16 @@
 						</ul>
 					</section>
 
+					<Catalog
+						{stock}
+						brands={vendors}
+						materials={knownMaterials}
+						{inList}
+						hiddenIds={hiddenCatalogIds}
+						onAdd={addCatalog}
+						onHide={hideCatalog}
+					/>
+
 					{#if empties.length}
 						<section>
 							<div class="sec-head">
@@ -371,33 +452,59 @@
 						</section>
 					{/if}
 
-					{#if hiddenStock.length}
+					{#if hiddenCount}
 						<section>
 							<div class="sec-head">
 								<h2>{m['dashboard.restock.hidden']()}</h2>
-								<span class="count">{hiddenStock.length}</span>
-								<span class="hint">{m['dashboard.restock.hiddenHint']()}</span>
+								<span class="count">{hiddenCount}</span>
+								<button
+									class="btn small"
+									aria-expanded={showHidden}
+									aria-controls="hidden-list"
+									onclick={() => (showHidden = !showHidden)}
+									>{showHidden ? m['dashboard.restock.hide']() : m['dashboard.restock.show']()}</button
+								>
 							</div>
-							<ul class="cards">
-								{#each hiddenStock as s (s.filament.id)}
-									<li class="card faded">
-										<span class="reel-col">
-											<Reel colors={s.filament.colors} name={s.filament.name} fraction={1} size={84} />
-											<span class="left">{gramsLeft(s.stock)}</span>
-										</span>
-										<div class="body">
-											<span class="who">{s.vendor}<span class="dim">&nbsp;· {s.filament.material}</span></span
-											>
-											<span class="what">{s.filament.name}</span>
-											<div class="actions">
-												<button class="btn" onclick={() => unhide(s)}
-													>{m['dashboard.restock.showAgain']()}</button
+							{#if showHidden}
+								<ul class="cards" id="hidden-list">
+									{#each hiddenStock as s (s.filament.id)}
+										<li class="card faded">
+											<span class="reel-col">
+												<Reel colors={s.filament.colors} name={s.filament.name} fraction={1} size={84} />
+												<span class="left">{gramsLeft(s.stock)}</span>
+											</span>
+											<div class="body">
+												<span class="who"
+													>{s.vendor}<span class="dim">&nbsp;· {s.filament.material}</span></span
 												>
+												<span class="what">{s.filament.name}</span>
+												<div class="actions">
+													<button class="btn" onclick={() => unhide(s)}
+														>{m['dashboard.restock.showAgain']()}</button
+													>
+												</div>
 											</div>
-										</div>
-									</li>
-								{/each}
-							</ul>
+										</li>
+									{/each}
+									{#each hiddenCatalog as h (h.id)}
+										<li class="card faded">
+											<span class="reel-col">
+												<Reel colors={h.colors} name={h.name} fraction={1} size={84} />
+												<span class="left">{m['dashboard.restock.neverHad']()}</span>
+											</span>
+											<div class="body">
+												<span class="who">{h.brand}<span class="dim">&nbsp;· {h.material}</span></span>
+												<span class="what">{h.name}</span>
+												<div class="actions">
+													<button class="btn" onclick={() => unhideCatalog(h.id)}
+														>{m['dashboard.restock.showAgain']()}</button
+													>
+												</div>
+											</div>
+										</li>
+									{/each}
+								</ul>
+							{/if}
 						</section>
 					{/if}
 				</div>
@@ -712,6 +819,11 @@
 	}
 	.btn:hover {
 		border-color: var(--accent);
+	}
+	.btn.small {
+		height: 28px;
+		padding: 0 10px;
+		align-self: center;
 	}
 	.btn.primary {
 		background: var(--accent-fill);

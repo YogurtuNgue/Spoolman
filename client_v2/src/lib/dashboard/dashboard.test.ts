@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Filament, Spool } from '$lib/types';
 import { fillFraction, finishOf, woundRadius, basePaint, hueKey } from './reel';
 import { parseTray, printerSlots, trayOf, printerModel } from './printer';
+import { catalogColors, lineOf, ownedMatcher } from './catalog';
+import type { ExternalFilament } from '$lib/api/external';
 import {
 	colorFamily,
 	consumedOf,
@@ -178,5 +180,61 @@ describe('stats', () => {
 		expect(quote(pts, { material: 'PLA' })).toEqual({ price: 18, estimate: true });
 		expect(quote(pts, { material: 'TPU' })).toEqual({ price: 17, estimate: true });
 		expect(quote([], { material: 'PLA' })).toBeUndefined();
+	});
+});
+
+describe('catalog', () => {
+	const ext = (over: Partial<ExternalFilament>): ExternalFilament => ({
+		id: 'bambulab_pla_x_1000_175_n',
+		manufacturer: 'Bambu Lab',
+		name: 'Jade White',
+		material: 'PLA',
+		density: 1.24,
+		weight: 1000,
+		diameter: 1.75,
+		color_hex: 'FFFFFF',
+		...over
+	});
+
+	it('reads the product line from the color name', () => {
+		expect(lineOf(ext({ name: 'Jade White' }))).toBe('Basic');
+		expect(lineOf(ext({ name: 'Dark Gray' }))).toBe('Basic');
+		expect(lineOf(ext({ name: 'Matte Ivory White' }))).toBe('Matte');
+		expect(lineOf(ext({ name: 'Silk+ Gold' }))).toBe('Silk+');
+		expect(lineOf(ext({ name: 'Silk Pink' }))).toBe('Silk');
+		expect(lineOf(ext({ name: 'Onyx Black Sparkle' }))).toBe('Sparkle');
+		expect(lineOf(ext({ name: 'Red Granite', pattern: 'marble' }))).toBe('Marble');
+		expect(lineOf(ext({ name: 'Silk Neon City (Blue-Magenta)' }))).toBe('Silk Multi-Color');
+		expect(lineOf(ext({ name: 'Dusk Glare', color_hexes: ['FF0000', '0000FF'] }))).toBe('Multi-Color');
+		expect(lineOf(ext({ name: 'Support for PLA/PETG Black' }))).toBe('Support');
+	});
+
+	it('treats a color as had by SpoolmanDB id or by brand, material and name', () => {
+		const rows: Row[] = [
+			{
+				spool: spool({ id: 1, filamentId: '1', archived: true, remaining: 0 }),
+				filament: filament({
+					id: '1',
+					name: 'Matte Charcoal',
+					externalId: 'bambulab_pla_mattecharcoal_1000_175_n'
+				}),
+				vendor: 'Bambu Lab'
+			},
+			{
+				spool: spool({ id: 2, filamentId: '2' }),
+				filament: filament({ id: '2', name: 'Cyan' }),
+				vendor: 'Bambu Lab'
+			}
+		];
+		const owned = ownedMatcher(stockByFilament(rows));
+		expect(owned(ext({ id: 'bambulab_pla_mattecharcoal_1000_175_n', name: 'Charcoal' }))).toBe(true);
+		expect(owned(ext({ id: 'other', name: 'cyan' }))).toBe(true);
+		expect(owned(ext({ id: 'other', name: 'Cyan', material: 'PETG' }))).toBe(false);
+		expect(owned(ext({ id: 'other', name: 'Plum' }))).toBe(false);
+	});
+
+	it('gives catalog colors as bare hex', () => {
+		expect(catalogColors(ext({ color_hex: '#00AE42' }))).toEqual(['00AE42']);
+		expect(catalogColors(ext({ color_hexes: ['0047BB', 'BB22A3'] }))).toEqual(['0047BB', 'BB22A3']);
 	});
 });
